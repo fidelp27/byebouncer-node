@@ -1,0 +1,8 @@
+src
+test
+examples
+tsconfig*.json
+node_modules
+.env
+.gitignore
+dist-cjs/*.d.ts

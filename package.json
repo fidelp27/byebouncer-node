@@ -1,0 +1,57 @@
+{
+  "name": "@bye_bouncer/sdk",
+  "version": "0.4.1",
+  "description": "Official Node.js SDK for the ByeBouncer email, phone and IP data validation API.",
+  "keywords": [
+    "email",
+    "verification",
+    "bounce",
+    "byebouncer",
+    "smtp",
+    "email-validation"
+  ],
+  "homepage": "https://byebouncer.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fidelp27/byebouncer-node.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fidelp27/byebouncer-node/issues",
+    "email": "hello@byebouncer.com"
+  },
+  "license": "MIT",
+  "author": "ByeBouncer <hello@byebouncer.com>",
+  "type": "module",
+  "main": "./dist-cjs/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist-cjs/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "dist-cjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.cjs.json && node scripts/prepare-cjs.mjs",
+    "test": "npm run build && node --test --import tsx test/*.test.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}
