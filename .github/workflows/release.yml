@@ -1,0 +1,101 @@
+name: Node SDK release preparation
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    name: Build, test, pack, and smoke test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and test
+        run: npm test
+
+      - name: Create clean package artifact
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          tarball="$(npm pack --ignore-scripts --silent)"
+          test -f "$tarball"
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test packed package locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          smoke_dir="$(mktemp -d)"
+          trap 'rm -rf "$smoke_dir"' EXIT
+          (
+            cd "$smoke_dir"
+            npm init -y >/dev/null
+            npm install "$GITHUB_WORKSPACE/${{ steps.pack.outputs.tarball }}" --ignore-scripts --no-audit --no-fund
+            node --input-type=module -e '
+              import { ByeBouncer } from "@bye_bouncer/sdk";
+              const client = new ByeBouncer({
+                apiKey: "bb_live_synthetic",
+                fetch: async () => new Response(JSON.stringify({
+                  result_format: "validation-v1",
+                  execution_status: "completed",
+                  results: { email: { checks: {}, attributes: {} } }
+                }), { status: 200, headers: { "content-type": "application/json" } })
+              });
+              const result = await client.validateEmail("sdk-release@example.test");
+              if (result.result_format !== "validation-v1") process.exit(1);
+              console.log("packed smoke test passed");
+            '
+          )
+
+      - name: Upload clean package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: byebouncer-node-package
+          path: ${{ steps.pack.outputs.tarball }}
+          if-no-files-found: error
+          retention-days: 14
+
+  # Deliberately disabled until the npm Trusted Publisher is configured and a
+  # maintainer explicitly enables this job. No npm token or password is used.
+  release:
+    name: Reserved npm Trusted Publishing release
+    if: ${{ false }}
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js for npm OIDC
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      - name: Download clean package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: byebouncer-node-package
+
+      # Future approved release step; this job is currently unreachable.
+      # npm publish --provenance --access public
