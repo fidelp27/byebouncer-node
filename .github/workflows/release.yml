@@ -19,7 +19,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.14.0
           cache: npm
 
       - name: Install dependencies
@@ -87,13 +87,34 @@ jobs:
       - name: Set up Node.js for npm OIDC
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.14.0
           registry-url: https://registry.npmjs.org
+
+      - name: Set up required npm version
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global npm@11.5.1
+          node_version="$(node --version | sed 's/^v//')"
+          npm_version="$(npm --version)"
+          test "${node_version%%.*}" -ge 22
+          test "$(printf '%s\n' "$npm_version" '11.5.1' | sort -V | head -n1)" = '11.5.1'
+          echo "Using Node.js $node_version and npm $npm_version"
 
       - name: Download clean package artifact
         uses: actions/download-artifact@v4
         with:
           name: byebouncer-node-package
+
+      - name: Preflight package availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          if npm view @bye_bouncer/sdk@0.4.1 version >/dev/null 2>&1; then
+            echo 'Package version 0.4.1 is already published; refusing to duplicate it.' >&2
+            exit 1
+          fi
+          echo 'Package version 0.4.1 is not published; publish may proceed.'
 
       - name: Publish package with npm Trusted Publishing
         shell: bash
