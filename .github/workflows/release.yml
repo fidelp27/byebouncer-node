@@ -2,6 +2,12 @@ name: Node SDK release preparation
 
 on:
   workflow_dispatch:
+    inputs:
+      opt_in_publish:
+        description: Publish 0.4.1 through the verified v0.4.1 source tag
+        required: true
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -16,11 +22,41 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Verify and select the authorized release source
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.opt_in_publish }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "fidelp27/byebouncer-node"
+          test "$GITHUB_REF" = "refs/heads/main"
+          expected="55ab1ffb47840fd8276d1ae8bab8ee3fc7588e22"
+          resolved="$(git ls-remote https://github.com/fidelp27/byebouncer-node.git 'refs/tags/v0.4.1^{}' | awk '{print $1}')"
+          test "$resolved" = "$expected"
+          echo "Authorized tag v0.4.1 resolves to $resolved"
+
+      - name: Check out the authorized release source
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.opt_in_publish }}
+        uses: actions/checkout@v4
+        with:
+          ref: 55ab1ffb47840fd8276d1ae8bab8ee3fc7588e22
+          clean: true
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22.14.0
           cache: npm
+
+      - name: Set up required npm version
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global npm@11.5.1
+          node_version="$(node --version | sed 's/^v//')"
+          npm_version="$(npm --version)"
+          test "${node_version%%.*}" -ge 22
+          test "$(printf '%s\n' "$npm_version" '11.5.1' | sort -V | head -n1)" = '11.5.1'
+          echo "Using Node.js $node_version and npm $npm_version"
 
       - name: Install dependencies
         run: npm ci
@@ -73,7 +109,7 @@ jobs:
 
   release:
     name: npm Trusted Publishing release
-    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.opt_in_publish }}
     needs: build
     runs-on: ubuntu-latest
     environment: npm
@@ -83,6 +119,17 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Verify repository, branch, and authorized tag source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "fidelp27/byebouncer-node"
+          test "$GITHUB_REF" = "refs/heads/main"
+          expected="55ab1ffb47840fd8276d1ae8bab8ee3fc7588e22"
+          resolved="$(git ls-remote https://github.com/fidelp27/byebouncer-node.git 'refs/tags/v0.4.1^{}' | awk '{print $1}')"
+          test "$resolved" = "$expected"
+          echo "Authorized tag v0.4.1 resolves to $resolved"
 
       - name: Set up Node.js for npm OIDC
         uses: actions/setup-node@v4
