@@ -66,10 +66,12 @@ const checkout = await client.createCheckout("M25"); // internal catalog code
 console.log(checkout.checkout_url); // redirect the user to hosted checkout
 ```
 
-Credit packs fund the shared wallet after payment; they do not automatically raise
-an existing key allocation. If allocation enforcement is enabled, HTTP 402
-`credit_cap_not_set` means the key needs an allocation in the dashboard. HTTP 402
-`insufficient_credits` means the key allocation or wallet balance is insufficient.
+Credit packs fund the shared wallet after payment. Live/server keys without an
+explicit `credit_cap` spend from that shared wallet and do not need a per-key
+allocation. Public/browser keys still require an explicit allocation; HTTP 402
+`credit_cap_not_set` applies only to those public keys. HTTP 402
+`insufficient_credits` means the applicable key allocation or wallet balance is
+insufficient.
 Validation responses expose `credits_remaining` and `credits_charged` where
 applicable; do not infer charges from HTTP status alone.
 
@@ -255,8 +257,9 @@ The score-free data-validation methods (return `validation-v1`) let you pick one
 Suggestions and domain lookups remain available through REST.
 `bulkIP()` and `bulkPhone()` are retired and fail locally; bulk supports email only.
 
-Use a live server key for credits, bulk and blacklist operations. Public keys
-can verify email, IP and phone with an allowed Origin and an explicit allocation.
+Use a live server key for credits, bulk and blacklist operations. Live/server keys
+may use the shared wallet without a per-key allocation. Public keys can verify
+email, IP and phone only with an allowed Origin and an explicit allocation.
 `credits` is spendable key balance; `wallet_balance`, when present, is the shared
 account total. Buying credits does not automatically increase key allocations.
 
