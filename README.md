@@ -67,9 +67,11 @@ console.log(checkout.checkout_url); // redirect the user to hosted checkout
 ```
 
 Credit packs fund the shared wallet after payment; they do not automatically raise
-an existing key allocation. If allocation enforcement is enabled, HTTP 402
-`credit_cap_not_set` means the key needs an allocation in the dashboard. HTTP 402
-`insufficient_credits` means the key allocation or wallet balance is insufficient.
+an existing key allocation. Live/server keys without a cap spend from the shared
+wallet and never exceed its balance; only public/browser keys require a cap, and a
+public key created without one is blocked with HTTP 402 `credit_cap_not_set`.
+HTTP 402 `insufficient_credits` means the key allocation or wallet balance is
+insufficient.
 Validation responses expose `credits_remaining` and `credits_charged` where
 applicable; do not infer charges from HTTP status alone.
 
