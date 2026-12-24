@@ -135,7 +135,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.14.0
-          registry-url: https://registry.npmjs.org
 
       - name: Set up required npm version
         shell: bash
@@ -147,6 +146,21 @@ jobs:
           test "${node_version%%.*}" -ge 22
           test "$(printf '%s\n' "$npm_version" '11.5.1' | sort -V | head -n1)" = '11.5.1'
           echo "Using Node.js $node_version and npm $npm_version"
+
+      - name: Assert OIDC-only npm authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${NODE_AUTH_TOKEN+x}" = x ] || [ "${NPM_CONFIG_USERCONFIG+x}" = x ] || [ "${npm_config_userconfig+x}" = x ]; then
+            echo 'Legacy npm token or userconfig environment is present; refusing to publish.' >&2
+            exit 1
+          fi
+          for config in "$GITHUB_WORKSPACE/.npmrc" "$HOME/.npmrc"; do
+            if [ -f "$config" ] && grep -Eiq '(^|[[:space:]])(_authToken|_auth|username|_password)[[:space:]]*=' "$config"; then
+              echo 'An npm auth setting exists in .npmrc; refusing to publish.' >&2
+              exit 1
+            fi
+          done
 
       - name: Download clean package artifact
         uses: actions/download-artifact@v4
